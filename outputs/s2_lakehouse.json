@@ -1,0 +1,99 @@
+{
+  "bronze_rows_real": 320100,
+  "bronze_rows": 320106,
+  "dedupe": {
+    "before": 320106,
+    "exact_duplicates": 1,
+    "after": 320104
+  },
+  "silver_rows": 320100,
+  "quarantine_rows": 4,
+  "dq": [
+    {
+      "rule": "inspection_id_not_null",
+      "severity": "critical",
+      "failed": 0,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "inspection_date_not_null",
+      "severity": "critical",
+      "failed": 1,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "inspection_date_not_in_future",
+      "severity": "critical",
+      "failed": 1,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "inspection_date_after_2010",
+      "severity": "critical",
+      "failed": 0,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "results_in_valid_set",
+      "severity": "critical",
+      "failed": 1,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "dba_name_not_null",
+      "severity": "critical",
+      "failed": 1,
+      "checked": 320104,
+      "pct": 0.0
+    },
+    {
+      "rule": "license_present",
+      "severity": "warning",
+      "failed": 864,
+      "checked": 320104,
+      "pct": 0.27
+    },
+    {
+      "rule": "zip_valid",
+      "severity": "warning",
+      "failed": 43,
+      "checked": 320104,
+      "pct": 0.013
+    },
+    {
+      "rule": "geo_in_chicago",
+      "severity": "warning",
+      "failed": 1069,
+      "checked": 320104,
+      "pct": 0.334
+    },
+    {
+      "rule": "facility_type_known",
+      "severity": "warning",
+      "failed": 5365,
+      "checked": 320104,
+      "pct": 1.676
+    },
+    {
+      "rule": "risk_known",
+      "severity": "warning",
+      "failed": 88,
+      "checked": 320104,
+      "pct": 0.027
+    },
+    {
+      "rule": "violations_present_for_fail",
+      "severity": "warning",
+      "failed": 3673,
+      "checked": 320104,
+      "pct": 1.147
+    }
+  ],
+  "violation_rows": 1034866,
+  "constraint_rejection": ": org.apache.spark.sql.delta.schema.DeltaInvariantViolationException: [DELTA_VIOLATE_CONSTRAINT_WITH_VALUES] CHECK constraint valid_id ((inspection_id IS NOT NULL) AND (inspection_id > 0)) violated by row with values:"
+}

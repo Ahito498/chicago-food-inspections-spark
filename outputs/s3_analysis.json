@@ -1,0 +1,458 @@
+{
+  "kpis": {
+    "K7 inspections not completed (out of business / no entry / not ready, %)": 14.18,
+    "K2 first-time pass rate: Pass on canvass/license/complaint (%)": 55.17,
+    "K3 re-inspection pass rate (Pass or Pass w/ Conditions, %)": 90.23,
+    "K4 avg violations per completed inspection (2018+ code)": 4.13,
+    "K1 overall fail rate (% of completed inspections)": 22.43,
+    "K6 complaint-driven inspection fail rate (%)": 29.96,
+    "K5 high-risk facility fail rate (%)": 21.84
+  },
+  "by_year": [
+    {
+      "year": 2010,
+      "inspections": 18068,
+      "pass": 11454,
+      "pass_w_conditions": 1425,
+      "fail": 4503,
+      "not_completed": 686,
+      "fail_rate_pct": 25.91,
+      "avg_violations": 3.13
+    },
+    {
+      "year": 2011,
+      "inspections": 18747,
+      "pass": 11713,
+      "pass_w_conditions": 1516,
+      "fail": 4355,
+      "not_completed": 1163,
+      "fail_rate_pct": 24.77,
+      "avg_violations": 3.43
+    },
+    {
+      "year": 2012,
+      "inspections": 18866,
+      "pass": 10845,
+      "pass_w_conditions": 1531,
+      "fail": 3642,
+      "not_completed": 2848,
+      "fail_rate_pct": 22.74,
+      "avg_violations": 3.56
+    },
+    {
+      "year": 2013,
+      "inspections": 20947,
+      "pass": 11964,
+      "pass_w_conditions": 1755,
+      "fail": 3349,
+      "not_completed": 3879,
+      "fail_rate_pct": 19.62,
+      "avg_violations": 3.43
+    },
+    {
+      "year": 2014,
+      "inspections": 21540,
+      "pass": 12593,
+      "pass_w_conditions": 2309,
+      "fail": 3719,
+      "not_completed": 2919,
+      "fail_rate_pct": 19.97,
+      "avg_violations": 3.59
+    },
+    {
+      "year": 2015,
+      "inspections": 20911,
+      "pass": 12127,
+      "pass_w_conditions": 2158,
+      "fail": 3607,
+      "not_completed": 3019,
+      "fail_rate_pct": 20.16,
+      "avg_violations": 3.63
+    },
+    {
+      "year": 2016,
+      "inspections": 22818,
+      "pass": 12928,
+      "pass_w_conditions": 2634,
+      "fail": 4298,
+      "not_completed": 2958,
+      "fail_rate_pct": 21.64,
+      "avg_violations": 3.41
+    },
+    {
+      "year": 2017,
+      "inspections": 21587,
+      "pass": 12239,
+      "pass_w_conditions": 2139,
+      "fail": 4121,
+      "not_completed": 3088,
+      "fail_rate_pct": 22.28,
+      "avg_violations": 3.34
+    },
+    {
+      "year": 2018,
+      "inspections": 17191,
+      "pass": 6371,
+      "pass_w_conditions": 5160,
+      "fail": 3318,
+      "not_completed": 2342,
+      "fail_rate_pct": 22.34,
+      "avg_violations": 4.41
+    },
+    {
+      "year": 2019,
+      "inspections": 19052,
+      "pass": 4568,
+      "pass_w_conditions": 7941,
+      "fail": 3612,
+      "not_completed": 2931,
+      "fail_rate_pct": 22.41,
+      "avg_violations": 5.5
+    },
+    {
+      "year": 2020,
+      "inspections": 15123,
+      "pass": 5736,
+      "pass_w_conditions": 3929,
+      "fail": 2935,
+      "not_completed": 2523,
+      "fail_rate_pct": 23.29,
+      "avg_violations": 4.32
+    },
+    {
+      "year": 2021,
+      "inspections": 15868,
+      "pass": 6919,
+      "pass_w_conditions": 3185,
+      "fail": 3035,
+      "not_completed": 2729,
+      "fail_rate_pct": 23.1,
+      "avg_violations": 4.11
+    },
+    {
+      "year": 2022,
+      "inspections": 16936,
+      "pass": 8229,
+      "pass_w_conditions": 2503,
+      "fail": 3554,
+      "not_completed": 2650,
+      "fail_rate_pct": 24.88,
+      "avg_violations": 3.81
+    },
+    {
+      "year": 2023,
+      "inspections": 18261,
+      "pass": 9224,
+      "pass_w_conditions": 2354,
+      "fail": 3835,
+      "not_completed": 2848,
+      "fail_rate_pct": 24.88,
+      "avg_violations": 3.88
+    },
+    {
+      "year": 2024,
+      "inspections": 19228,
+      "pass": 9908,
+      "pass_w_conditions": 2606,
+      "fail": 3481,
+      "not_completed": 3233,
+      "fail_rate_pct": 21.76,
+      "avg_violations": 3.76
+    },
+    {
+      "year": 2025,
+      "inspections": 19205,
+      "pass": 10388,
+      "pass_w_conditions": 2281,
+      "fail": 3391,
+      "not_completed": 3145,
+      "fail_rate_pct": 21.11,
+      "avg_violations": 3.53
+    },
+    {
+      "year": 2026,
+      "inspections": 15752,
+      "pass": 8550,
+      "pass_w_conditions": 1902,
+      "fail": 2864,
+      "not_completed": 2436,
+      "fail_rate_pct": 21.51,
+      "avg_violations": 3.35
+    }
+  ],
+  "by_risk": [
+    {
+      "risk_level": "High",
+      "inspections": 209032,
+      "pass_pct": 60.54,
+      "pwc_pct": 17.61,
+      "fail_pct": 21.84
+    },
+    {
+      "risk_level": "Medium",
+      "inspections": 47813,
+      "pass_pct": 59.91,
+      "pwc_pct": 17.59,
+      "fail_pct": 22.5
+    },
+    {
+      "risk_level": "Low",
+      "inspections": 17816,
+      "pass_pct": 59.18,
+      "pwc_pct": 11.79,
+      "fail_pct": 29.03
+    },
+    {
+      "risk_level": "Unknown",
+      "inspections": 36,
+      "pass_pct": 38.89,
+      "pwc_pct": 0.0,
+      "fail_pct": 61.11
+    },
+    {
+      "risk_level": "All",
+      "inspections": 6,
+      "pass_pct": 16.67,
+      "pwc_pct": 0.0,
+      "fail_pct": 83.33
+    }
+  ],
+  "by_facility": [
+    {
+      "facility_group": "Bar / Liquor",
+      "inspections": 1711,
+      "pass_pct": 52.48,
+      "pwc_pct": 11.22,
+      "fail_pct": 36.29
+    },
+    {
+      "facility_group": "Mobile Food",
+      "inspections": 2416,
+      "pass_pct": 62.83,
+      "pwc_pct": 9.85,
+      "fail_pct": 27.32
+    },
+    {
+      "facility_group": "Grocery Store",
+      "inspections": 33355,
+      "pass_pct": 57.29,
+      "pwc_pct": 16.61,
+      "fail_pct": 26.1
+    },
+    {
+      "facility_group": "Bakery",
+      "inspections": 3973,
+      "pass_pct": 59.45,
+      "pwc_pct": 15.98,
+      "fail_pct": 24.57
+    },
+    {
+      "facility_group": "Other",
+      "inspections": 4514,
+      "pass_pct": 64.36,
+      "pwc_pct": 12.61,
+      "fail_pct": 23.04
+    },
+    {
+      "facility_group": "School",
+      "inspections": 19825,
+      "pass_pct": 68.31,
+      "pwc_pct": 9.4,
+      "fail_pct": 22.28
+    },
+    {
+      "facility_group": "Restaurant",
+      "inspections": 186914,
+      "pass_pct": 59.24,
+      "pwc_pct": 19.05,
+      "fail_pct": 21.71
+    },
+    {
+      "facility_group": "Long-Term Care",
+      "inspections": 2918,
+      "pass_pct": 62.51,
+      "pwc_pct": 16.59,
+      "fail_pct": 20.9
+    },
+    {
+      "facility_group": "Daycare",
+      "inspections": 15264,
+      "pass_pct": 69.23,
+      "pwc_pct": 10.98,
+      "fail_pct": 19.79
+    },
+    {
+      "facility_group": "Catering",
+      "inspections": 1608,
+      "pass_pct": 65.55,
+      "pwc_pct": 15.8,
+      "fail_pct": 18.66
+    }
+  ],
+  "zip_fail_range": [
+    12.51,
+    29.71
+  ],
+  "top_fail_violations": [
+    {
+      "code_era": "2018+",
+      "violation_code": 55,
+      "violation_title": "PHYSICAL FACILITIES INSTALLED, MAINTAINED & CLEAN",
+      "occurrences": 86693,
+      "inspections_cited": 58339,
+      "pct_of_inspections": 47.24,
+      "pct_of_failed_inspections": 60.75,
+      "fail_rate_when_cited_pct": 29.25
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 38,
+      "violation_title": "INSECTS, RODENTS, & ANIMALS NOT PRESENT",
+      "occurrences": 24091,
+      "inspections_cited": 20762,
+      "pct_of_inspections": 16.81,
+      "pct_of_failed_inspections": 47.33,
+      "fail_rate_when_cited_pct": 64.03
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 10,
+      "violation_title": "ADEQUATE HANDWASHING SINKS PROPERLY SUPPLIED AND ACCESSIBLE",
+      "occurrences": 28972,
+      "inspections_cited": 23102,
+      "pct_of_inspections": 18.71,
+      "pct_of_failed_inspections": 38.43,
+      "fail_rate_when_cited_pct": 46.71
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 49,
+      "violation_title": "NON-FOOD/FOOD CONTACT SURFACES CLEAN",
+      "occurrences": 31507,
+      "inspections_cited": 29194,
+      "pct_of_inspections": 23.64,
+      "pct_of_failed_inspections": 34.53,
+      "fail_rate_when_cited_pct": 33.22
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 47,
+      "violation_title": "FOOD & NON-FOOD CONTACT SURFACES CLEANABLE, PROPERLY DESIGNED, CONSTRUCTED & USED",
+      "occurrences": 39919,
+      "inspections_cited": 30831,
+      "pct_of_inspections": 24.97,
+      "pct_of_failed_inspections": 32.89,
+      "fail_rate_when_cited_pct": 29.96
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 51,
+      "violation_title": "PLUMBING INSTALLED; PROPER BACKFLOW DEVICES",
+      "occurrences": 28952,
+      "inspections_cited": 26725,
+      "pct_of_inspections": 21.64,
+      "pct_of_failed_inspections": 30.2,
+      "fail_rate_when_cited_pct": 31.73
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 56,
+      "violation_title": "ADEQUATE VENTILATION & LIGHTING; DESIGNATED AREAS USED",
+      "occurrences": 25149,
+      "inspections_cited": 22039,
+      "pct_of_inspections": 17.85,
+      "pct_of_failed_inspections": 25.07,
+      "fail_rate_when_cited_pct": 31.95
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 5,
+      "violation_title": "PROCEDURES FOR RESPONDING TO VOMITING AND DIARRHEAL EVENTS",
+      "occurrences": 19343,
+      "inspections_cited": 19339,
+      "pct_of_inspections": 15.66,
+      "pct_of_failed_inspections": 23.67,
+      "fail_rate_when_cited_pct": 34.38
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 3,
+      "violation_title": "MANAGEMENT, FOOD EMPLOYEE AND CONDITIONAL EMPLOYEE; KNOWLEDGE, RESPONSIBILITIES AND REPORTING",
+      "occurrences": 18538,
+      "inspections_cited": 18535,
+      "pct_of_inspections": 15.01,
+      "pct_of_failed_inspections": 23.3,
+      "fail_rate_when_cited_pct": 35.31
+    },
+    {
+      "code_era": "2018+",
+      "violation_code": 58,
+      "violation_title": "ALLERGEN TRAINING AS REQUIRED",
+      "occurrences": 20637,
+      "inspections_cited": 20633,
+      "pct_of_inspections": 16.71,
+      "pct_of_failed_inspections": 21.22,
+      "fail_rate_when_cited_pct": 28.88
+    }
+  ],
+  "after_fail": [
+    {
+      "next_result": "Pass",
+      "n": 45567,
+      "median_days": 7,
+      "pct": 75.13
+    },
+    {
+      "next_result": "Fail",
+      "n": 6898,
+      "median_days": 7,
+      "pct": 11.37
+    },
+    {
+      "next_result": "Pass w/ Conditions",
+      "n": 6714,
+      "median_days": 7,
+      "pct": 11.07
+    },
+    {
+      "next_result": "Out of Business",
+      "n": 780,
+      "median_days": 197,
+      "pct": 1.29
+    },
+    {
+      "next_result": "No Entry",
+      "n": 629,
+      "median_days": 10,
+      "pct": 1.04
+    },
+    {
+      "next_result": "Not Ready",
+      "n": 59,
+      "median_days": 28,
+      "pct": 0.1
+    }
+  ],
+  "repeat_fail": [
+    {
+      "fails": "0",
+      "establishments": 18138,
+      "pct": 41.08
+    },
+    {
+      "fails": "1",
+      "establishments": 12777,
+      "pct": 28.93
+    },
+    {
+      "fails": "2",
+      "establishments": 5430,
+      "pct": 12.3
+    },
+    {
+      "fails": "3+",
+      "establishments": 7813,
+      "pct": 17.69
+    }
+  ]
+}

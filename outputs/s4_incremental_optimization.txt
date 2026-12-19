@@ -1,0 +1,388 @@
+
+==========================================================================================
+INCREMENTAL PROCESSING: 3 date-based batches, then re-run of batch 2 and 3
+==========================================================================================
+b1_2010_2015   2010-01-01..2015-12-31   src= 119079  bronze +119079  silver CREATE +119079  updated=0    quarantine +0    silver_total=119079  duplicates=0
+b2_2016_2020   2016-01-01..2020-12-31   src=  95771  bronze +95771   silver MERGE +95771   updated=0    quarantine +0    silver_total=214850  duplicates=0
+b3_2021_now    2021-01-01..2099-12-31   src= 105250  bronze +105250  silver MERGE +105250  updated=0    quarantine +0    silver_total=320100  duplicates=0
+
+Re-running batch 2 and batch 3 (must not create duplicates):
+b2_2016_2020   2016-01-01..2020-12-31   src=  95771  bronze +0       silver MERGE +0       updated=0    quarantine +0    silver_total=320100  duplicates=0
+b3_2021_now    2021-01-01..2099-12-31   src= 105250  bronze +0       silver MERGE +0       updated=0    quarantine +0    silver_total=320100  duplicates=0
+
+inc_silver history:
++-------+---------+--------+-------+-----------+
+|version|operation|inserted|updated|output_rows|
++-------+---------+--------+-------+-----------+
+|      0|    WRITE|    NULL|   NULL|     119079|
+|      1|    MERGE|   95771|      0|      95771|
+|      2|    MERGE|  105250|      0|     105250|
+|      3|    MERGE|       0|      0|      95771|
+|      4|    MERGE|       0|      0|     105250|
++-------+---------+--------+-------+-----------+
+batch run log (inc_control):
++------------+----------+----------+-----------+---------------+--------------+--------------------------+
+|    batch_id|     start|       end|source_rows|silver_inserted|silver_updated|              processed_at|
++------------+----------+----------+-----------+---------------+--------------+--------------------------+
+|b1_2010_2015|2010-01-01|2015-12-31|     119079|         119079|             0|2026-12-19 04:19:39.185771|
+|b2_2016_2020|2016-01-01|2020-12-31|      95771|          95771|             0|2026-12-19 04:19:52.551412|
+| b3_2021_now|2021-01-01|2099-12-31|     105250|         105250|             0|2026-12-19 04:20:04.651206|
+|b2_2016_2020|2016-01-01|2020-12-31|      95771|              0|             0|2026-12-19 04:20:16.498554|
+| b3_2021_now|2021-01-01|2099-12-31|     105250|              0|             0|2026-12-19 04:20:27.366948|
++------------+----------+----------+-----------+---------------+--------------+--------------------------+
+incremental silver rows = 320100  vs full-load silver rows = 320100
+
+==========================================================================================
+OPTIMISATION 1: partition pruning (year = 2024) - flat Parquet vs year-partitioned Parquet
+==========================================================================================
+scan metrics - flat       : {'numFiles': 8, 'numOutputRows': 45087, 'filesSize_MB': 103.69}
+scan metrics - partitioned: {'numFiles': 1, 'numOutputRows': 19228, 'numPartitions': 1, 'filesSize_MB': 6.5}
+flat=0.08s partitioned=0.074s speedup=1.1x
+PLAN - flat (no partitions):
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- Sort (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Exchange (5)
+            +- HashAggregate (4)
+               +- Project (3)
+                  +- Filter (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [facility_type#42064, results#42072, inspection_year#42077]
+Batched: true
+Location: InMemoryFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/parquet/inspections_snappy_flat]
+PushedFilters: [IsNotNull(inspection_year), EqualTo(inspection_year,2024)]
+ReadSchema: struct<facility_type:string,results:string,inspection_year:int>
+
+(2) Filter
+Input [3]: [facility_type#42064, results#42072, inspection_year#42077]
+Condition : (isnotnull(inspection_year#42077) AND (inspection_year#42077 = 2024))
+
+(3) Project
+Output [2]: [facility_type#42064, results#42072]
+Input [3]: [facility_type#42064, results#42072, inspection_year#42077]
+
+(4) HashAggregate
+Input [2]: [facility_type#42064, results#42072]
+Keys [1]: [facility_type#42064]
+Functions [2]: [partial_count(1), partial_avg(cast((results#42072 = Fail) as int))]
+Aggregate Attributes [3]: [count#42545L, sum#42546, count#42547L]
+Results [4]: [facility_type#42064, count#42548L, sum#42549, count#42550L]
+
+(5) Exchange
+Input [4]: [facility_type#42064, count#42548L, sum#42549, count#42550L]
+Arguments: hashpartitioning(facility_type#42064, 16), ENSURE_REQUIREMENTS, [plan_id=11980]
+
+(6) HashAggregate
+Input [4]: [facility_type#42064, count#42548L, sum#42549, count#42550L]
+Keys [1]: [facility_type#42064]
+Functions [2]: [count(1), avg(cast((results#42072 = Fail) as int))]
+Aggregate Attributes [2]: [count(1)#42538L, avg(cast((results#42072 = Fail) as int))#42540]
+Results [3]: [facility_type#42064, count(1)#42538L AS n#42539L, avg(cast((results#42072 = Fail) as int))#42540 AS fail_rate#42541]
+
+(7) Exchange
+Input [3]: [facility_type#42064, n#42539L, fail_rate#42541]
+Arguments: rangepartitioning(n#42539L DESC NULLS LAST, 16), ENSURE_REQUIREMENTS, [plan_id=11983]
+
+(8) Sort
+Input [3]: [facility_type#42064, n#42539L, fail_rate#42541]
+Arguments: [n#42539L DESC NULLS LAST], true, 0
+
+(9) AdaptiveSparkPlan
+Output [3]: [facility_type#42064, n#42539L, fail_rate#42541]
+Arguments: isFinalPlan=false
+PLAN - partitioned by inspection_year:
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- Sort (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- Exchange (4)
+            +- HashAggregate (3)
+               +- Project (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [facility_type#42100, results#42108, inspection_year#42113]
+Batched: true
+Location: InMemoryFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/parquet/inspections_snappy]
+PartitionFilters: [isnotnull(inspection_year#42113), (inspection_year#42113 = 2024)]
+ReadSchema: struct<facility_type:string,results:string>
+
+(2) Project
+Output [2]: [facility_type#42100, results#42108]
+Input [3]: [facility_type#42100, results#42108, inspection_year#42113]
+
+(3) HashAggregate
+Input [2]: [facility_type#42100, results#42108]
+Keys [1]: [facility_type#42100]
+Functions [2]: [partial_count(1), partial_avg(cast((results#42108 = Fail) as int))]
+Aggregate Attributes [3]: [count#42576L, sum#42577, count#42578L]
+Results [4]: [facility_type#42100, count#42579L, sum#42580, count#42581L]
+
+(4) Exchange
+Input [4]: [facility_type#42100, count#42579L, sum#42580, count#42581L]
+Arguments: hashpartitioning(facility_type#42100, 16), ENSURE_REQUIREMENTS, [plan_id=12002]
+
+(5) HashAggregate
+Input [4]: [facility_type#42100, count#42579L, sum#42580, count#42581L]
+Keys [1]: [facility_type#42100]
+Functions [2]: [count(1), avg(cast((results#42108 = Fail) as int))]
+Aggregate Attributes [2]: [count(1)#42569L, avg(cast((results#42108 = Fail) as int))#42571]
+Results [3]: [facility_type#42100, count(1)#42569L AS n#42570L, avg(cast((results#42108 = Fail) as int))#42571 AS fail_rate#42572]
+
+(6) Exchange
+Input [3]: [facility_type#42100, n#42570L, fail_rate#42572]
+Arguments: rangepartitioning(n#42570L DESC NULLS LAST, 16), ENSURE_REQUIREMENTS, [plan_id=12005]
+
+(7) Sort
+Input [3]: [facility_type#42100, n#42570L, fail_rate#42572]
+Arguments: [n#42570L DESC NULLS LAST], true, 0
+
+(8) AdaptiveSparkPlan
+Output [3]: [facility_type#42100, n#42570L, fail_rate#42572]
+Arguments: isFinalPlan=false
+
+==========================================================================================
+OPTIMISATION 2: caching a reused DataFrame (silver, completed inspections, 5 queries)
+==========================================================================================
+no cache=1.171s  cache fill (one-off)=0.566s  with cache=0.278s  speedup=4.2x
+PLAN - with cache (note InMemoryTableScan):
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- Filter (6)
+               +- InMemoryTableScan (1)
+                     +- InMemoryRelation (2)
+                           +- * Project (5)
+                              +- * ColumnarToRow (4)
+                                 +- Scan parquet  (3)
+
+
+(1) InMemoryTableScan
+Output [2]: [is_completed#42605, risk_level#42603]
+Arguments: [is_completed#42605, risk_level#42603], [isnotnull(is_completed#42605), is_completed#42605]
+
+(2) InMemoryRelation
+Arguments: [is_completed#42605, is_fail#42606, risk_level#42603, facility_group#42602, inspection_year#42597, num_violations#42607, zip#42590, inspection_category#42604], CachedRDDBuilder(org.apache.spark.sql.execution.columnar.DefaultCachedBatchSerializer@a8435fe,StorageLevel(disk, memory, deserialized, 1 replicas),*(1) Project [is_completed#42605, is_fail#42606, risk_level#42603, facility_group#42602, inspection_year#42597, num_violations#42607, zip#42590, inspection_category#42604]
++- *(1) ColumnarToRow
+   +- FileScan parquet [zip#42590,facility_group#42602,risk_level#42603,inspection_category#42604,is_completed#42605,is_fail#42606,num_violations#42607,inspection_year#42597] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<zip:string,facility_group:string,risk_level:string,inspection_category:string,is_completed...
+,None)
+
+(3) Scan parquet 
+Output [8]: [zip#42590, facility_group#42602, risk_level#42603, inspection_category#42604, is_completed#42605, is_fail#42606, num_violations#42607, inspection_year#42597]
+Batched: true
+Location: PreparedDeltaFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/delta/silver_inspections]
+ReadSchema: struct<zip:string,facility_group:string,risk_level:string,inspection_category:string,is_completed:boolean,is_fail:boolean,num_violations:int>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [8]: [zip#42590, facility_group#42602, risk_level#42603, inspection_category#42604, is_completed#42605, is_fail#42606, num_violations#42607, inspection_year#42597]
+
+(5) Project [codegen id : 1]
+Output [8]: [is_completed#42605, is_fail#42606, risk_level#42603, facility_group#42602, inspection_year#42597, num_violations#42607, zip#42590, inspection_category#42604]
+Input [8]: [zip#42590, facility_group#42602, risk_level#42603, inspection_category#42604, is_completed#42605, is_fail#42606, num_violations#42607, inspection_year#42597]
+
+(6) Filter
+Input [2]: [is_completed#42605, risk_level#42603]
+Condition : (isnotnull(is_completed#42605) AND is_completed#42605)
+
+(7) Project
+Output [1]: [risk_level#42603]
+Input [2]: [is_completed#42605, risk_level#42603]
+
+(8) HashAggregate
+Input [1]: [risk_level#42603]
+Keys [1]: [risk_level#42603]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#49357L]
+Results [2]: [risk_level#42603, count#49358L]
+
+(9) Exchange
+Input [2]: [risk_level#42603, count#49358L]
+Arguments: hashpartitioning(risk_level#42603, 16), ENSURE_REQUIREMENTS, [plan_id=14585]
+
+(10) HashAggregate
+Input [2]: [risk_level#42603, count#49358L]
+Keys [1]: [risk_level#42603]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#49233L]
+Results [2]: [risk_level#42603, count(1)#49233L AS count#49234L]
+
+(11) AdaptiveSparkPlan
+Output [2]: [risk_level#42603, count#49234L]
+Arguments: isFinalPlan=false
+
+==========================================================================================
+OPTIMISATION 3: broadcast join - violations (large) x violation dimension (small)
+==========================================================================================
+violations rows=1034866  dimension rows=110
+PLAN - broadcast disabled (SortMergeJoin, both sides shuffled):
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- SortMergeJoin Inner (9)
+               :- Sort (4)
+               :  +- Exchange (3)
+               :     +- Filter (2)
+               :        +- Scan parquet  (1)
+               +- Sort (8)
+                  +- Exchange (7)
+                     +- Filter (6)
+                        +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Batched: true
+Location: PreparedDeltaFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/delta/silver_violations]
+PartitionFilters: [isnotnull(code_era#49366)]
+PushedFilters: [IsNotNull(violation_code)]
+ReadSchema: struct<facility_group:string,violation_code:int>
+
+(2) Filter
+Input [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Condition : isnotnull(violation_code#49368)
+
+(3) Exchange
+Input [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Arguments: hashpartitioning(code_era#49366, violation_code#49368, 16), ENSURE_REQUIREMENTS, [plan_id=15885]
+
+(4) Sort
+Input [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Arguments: [code_era#49366 ASC NULLS FIRST, violation_code#49368 ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Batched: true
+Location: PreparedDeltaFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/delta/gold/top_violations]
+PushedFilters: [IsNotNull(code_era), IsNotNull(violation_code)]
+ReadSchema: struct<code_era:string,violation_code:int,fail_rate_when_cited_pct:double>
+
+(6) Filter
+Input [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Condition : (isnotnull(code_era#49383) AND isnotnull(violation_code#49384))
+
+(7) Exchange
+Input [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Arguments: hashpartitioning(code_era#49383, violation_code#49384, 16), ENSURE_REQUIREMENTS, [plan_id=15886]
+
+(8) Sort
+Input [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Arguments: [code_era#49383 ASC NULLS FIRST, violation_code#49384 ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [2]: [code_era#49366, violation_code#49368]
+Right keys [2]: [code_era#49383, violation_code#49384]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [2]: [facility_group#49365, fail_rate_when_cited_pct#49390]
+Input [6]: [facility_group#49365, violation_code#49368, code_era#49366, code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+
+(11) HashAggregate
+Input [2]: [facility_group#49365, fail_rate_when_cited_pct#49390]
+Keys [1]: [facility_group#49365]
+Functions [2]: [partial_avg(fail_rate_when_cited_pct#49390), partial_count(1)]
+Aggregate Attributes [3]: [sum#51056, count#51057L, count#51058L]
+Results [4]: [facility_group#49365, sum#51059, count#51060L, count#51061L]
+
+(12) Exchange
+Input [4]: [facility_group#49365, sum#51059, count#51060L, count#51061L]
+Arguments: hashpartitioning(facility_group#49365, 16), ENSURE_REQUIREMENTS, [plan_id=15893]
+
+(13) HashAggregate
+Input [4]: [facility_group#49365, sum#51059, count#51060L, count#51061L]
+Keys [1]: [facility_group#49365]
+Functions [2]: [avg(fail_rate_when_cited_pct#49390), count(1)]
+Aggregate Attributes [2]: [avg(fail_rate_when_cited_pct#49390)#50894, count(1)#50896L]
+Results [3]: [facility_group#49365, avg(fail_rate_when_cited_pct#49390)#50894 AS avg_severity#50895, count(1)#50896L AS n#50897L]
+
+(14) AdaptiveSparkPlan
+Output [3]: [facility_group#49365, avg_severity#50895, n#50897L]
+Arguments: isFinalPlan=false
+PLAN - broadcast hint (BroadcastHashJoin, no shuffle of the large side):
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- BroadcastHashJoin Inner BuildRight (6)
+               :- Filter (2)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- Filter (4)
+                     +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Batched: true
+Location: PreparedDeltaFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/delta/silver_violations]
+PartitionFilters: [isnotnull(code_era#49366)]
+PushedFilters: [IsNotNull(violation_code)]
+ReadSchema: struct<facility_group:string,violation_code:int>
+
+(2) Filter
+Input [3]: [facility_group#49365, violation_code#49368, code_era#49366]
+Condition : isnotnull(violation_code#49368)
+
+(3) Scan parquet 
+Output [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Batched: true
+Location: PreparedDeltaFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/delta/gold/top_violations]
+PushedFilters: [IsNotNull(code_era), IsNotNull(violation_code)]
+ReadSchema: struct<code_era:string,violation_code:int,fail_rate_when_cited_pct:double>
+
+(4) Filter
+Input [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Condition : (isnotnull(code_era#49383) AND isnotnull(violation_code#49384))
+
+(5) BroadcastExchange
+Input [3]: [code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false], input[1, int, false]),false), [plan_id=16630]
+
+(6) BroadcastHashJoin
+Left keys [2]: [code_era#49366, violation_code#49368]
+Right keys [2]: [code_era#49383, violation_code#49384]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [2]: [facility_group#49365, fail_rate_when_cited_pct#49390]
+Input [6]: [facility_group#49365, violation_code#49368, code_era#49366, code_era#49383, violation_code#49384, fail_rate_when_cited_pct#49390]
+
+(8) HashAggregate
+Input [2]: [facility_group#49365, fail_rate_when_cited_pct#49390]
+Keys [1]: [facility_group#49365]
+Functions [2]: [partial_avg(fail_rate_when_cited_pct#49390), partial_count(1)]
+Aggregate Attributes [3]: [sum#52060, count#52061L, count#52062L]
+Results [4]: [facility_group#49365, sum#52063, count#52064L, count#52065L]
+
+(9) Exchange
+Input [4]: [facility_group#49365, sum#52063, count#52064L, count#52065L]
+Arguments: hashpartitioning(facility_group#49365, 16), ENSURE_REQUIREMENTS, [plan_id=16635]
+
+(10) HashAggregate
+Input [4]: [facility_group#49365, sum#52063, count#52064L, count#52065L]
+Keys [1]: [facility_group#49365]
+Functions [2]: [avg(fail_rate_when_cited_pct#49390), count(1)]
+Aggregate Attributes [2]: [avg(fail_rate_when_cited_pct#49390)#51898, count(1)#51900L]
+Results [3]: [facility_group#49365, avg(fail_rate_when_cited_pct#49390)#51898 AS avg_severity#51899, count(1)#51900L AS n#51901L]
+
+(11) AdaptiveSparkPlan
+Output [3]: [facility_group#49365, avg_severity#51899, n#51901L]
+Arguments: isFinalPlan=false
+sort-merge join=0.494s  broadcast hash join=0.319s  speedup=1.5x

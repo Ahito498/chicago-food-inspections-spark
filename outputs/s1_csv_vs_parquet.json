@@ -1,0 +1,86 @@
+{
+  "dataset": {
+    "rows": 320100,
+    "min_date": "2010-01-04",
+    "max_date": "2026-12-17",
+    "csv_mb": 341.71
+  },
+  "storage": {
+    "csv (raw)": {
+      "mb": 341.71,
+      "write_s": null
+    },
+    "parquet snappy (by year)": {
+      "mb": 109.54,
+      "write_s": 3.34
+    },
+    "parquet gzip (by year)": {
+      "mb": 63.79,
+      "write_s": 3.13
+    },
+    "parquet zstd (by year)": {
+      "mb": 57.42,
+      "write_s": 1.55
+    },
+    "parquet none (by year)": {
+      "mb": 294.16,
+      "write_s": 1.59
+    },
+    "parquet snappy (no partitions)": {
+      "mb": 103.69,
+      "write_s": 0.86
+    }
+  },
+  "query_timing": {
+    "Q1 outcome distribution": {
+      "csv_s": 0.276,
+      "parquet_s": 0.112,
+      "speedup": 2.5,
+      "same_result": true
+    },
+    "Q2 high-risk fail rate 2022-24": {
+      "csv_s": 0.299,
+      "parquet_s": 0.107,
+      "speedup": 2.8,
+      "same_result": true
+    },
+    "Q3 top failing facility types": {
+      "csv_s": 0.234,
+      "parquet_s": 0.104,
+      "speedup": 2.3,
+      "same_result": true
+    },
+    "Q4 establishments per year": {
+      "csv_s": 0.334,
+      "parquet_s": 0.201,
+      "speedup": 1.7,
+      "same_result": true
+    }
+  },
+  "compression": {
+    "snappy": {
+      "mb": 109.54,
+      "write_s": 3.34,
+      "read_q2_q3_s": 0.212,
+      "ratio_vs_csv": 3.1
+    },
+    "gzip": {
+      "mb": 63.79,
+      "write_s": 3.13,
+      "read_q2_q3_s": 0.173,
+      "ratio_vs_csv": 5.4
+    },
+    "zstd": {
+      "mb": 57.42,
+      "write_s": 1.55,
+      "read_q2_q3_s": 0.17,
+      "ratio_vs_csv": 6.0
+    },
+    "none": {
+      "mb": 294.16,
+      "write_s": 1.59,
+      "read_q2_q3_s": 0.162,
+      "ratio_vs_csv": 1.2
+    }
+  }
+}

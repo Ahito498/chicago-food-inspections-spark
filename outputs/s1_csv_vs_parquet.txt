@@ -1,0 +1,254 @@
+
+==========================================================================================
+1. Raw CSV loaded with an explicit schema
+==========================================================================================
+root
+ |-- inspection_id: integer (nullable = true)
+ |-- dba_name: string (nullable = true)
+ |-- aka_name: string (nullable = true)
+ |-- license_no: string (nullable = true)
+ |-- facility_type: string (nullable = true)
+ |-- risk: string (nullable = true)
+ |-- address: string (nullable = true)
+ |-- city: string (nullable = true)
+ |-- state: string (nullable = true)
+ |-- zip: string (nullable = true)
+ |-- inspection_date: date (nullable = true)
+ |-- inspection_type: string (nullable = true)
+ |-- results: string (nullable = true)
+ |-- violations: string (nullable = true)
+ |-- latitude: double (nullable = true)
+ |-- longitude: double (nullable = true)
+ |-- location: string (nullable = true)
+rows=320100  date range=2010-01-04 .. 2026-12-17  null ids=0  null dates=0
++-------------+----------------+-------------+---------------+---------------+------------------+
+|inspection_id|        dba_name|facility_type|           risk|inspection_date|           results|
++-------------+----------------+-------------+---------------+---------------+------------------+
+|      2648308|       HEAVEN II|Grocery Store|   Risk 3 (Low)|     2026-12-17|   Out of Business|
+|      2648311|       POKE POKE|   Restaurant|  Risk 1 (High)|     2026-12-17|              Pass|
+|      2648321|       MOON BOWL|   Restaurant|  Risk 1 (High)|     2026-12-17|Pass w/ Conditions|
+|      2648276| TE'AMO BOBA BAR|   Restaurant|Risk 2 (Medium)|     2026-12-16|              Pass|
+|      2648224|HUCK FINN DONUTS|   Restaurant|  Risk 1 (High)|     2026-12-16|              Pass|
++-------------+----------------+-------------+---------------+---------------+------------------+
+only showing top 5 rows
+
+==========================================================================================
+2. Convert to Parquet partitioned by inspection_year
+==========================================================================================
+format                                 size MB   write s
+csv (raw)                               341.71      None
+parquet snappy (by year)                109.54      3.34
+parquet gzip (by year)                   63.79      3.13
+parquet zstd (by year)                   57.42      1.55
+parquet none (by year)                  294.16      1.59
+parquet snappy (no partitions)          103.69      0.86
+partition folders: ['inspection_year=2010', 'inspection_year=2011', 'inspection_year=2012', 'inspection_year=2013', 'inspection_year=2014', 'inspection_year=2015', 'inspection_year=2016', 'inspection_year=2017', 'inspection_year=2018', 'inspection_year=2019', 'inspection_year=2020', 'inspection_year=2021', 'inspection_year=2022', 'inspection_year=2023', 'inspection_year=2024', 'inspection_year=2025', 'inspection_year=2026']
+root
+ |-- inspection_id: integer (nullable = true)
+ |-- dba_name: string (nullable = true)
+ |-- aka_name: string (nullable = true)
+ |-- license_no: string (nullable = true)
+ |-- facility_type: string (nullable = true)
+ |-- risk: string (nullable = true)
+ |-- address: string (nullable = true)
+ |-- city: string (nullable = true)
+ |-- state: string (nullable = true)
+ |-- zip: string (nullable = true)
+ |-- inspection_date: date (nullable = true)
+ |-- inspection_type: string (nullable = true)
+ |-- results: string (nullable = true)
+ |-- violations: string (nullable = true)
+ |-- latitude: double (nullable = true)
+ |-- longitude: double (nullable = true)
+ |-- location: string (nullable = true)
+ |-- inspection_year: integer (nullable = true)
+
+==========================================================================================
+3/4. Equivalent queries on CSV vs Parquet (median of runs, seconds)
+==========================================================================================
+
+--- Q1 outcome distribution: csv=0.276s parquet=0.112s speedup=2.5x identical_results=True
++--------------------+------+
+|             results| count|
++--------------------+------+
+|                Pass|165756|
+|                Fail| 61619|
+|  Pass w/ Conditions| 47328|
+|     Out of Business| 26133|
+|            No Entry| 14472|
+|           Not Ready|  4696|
+|Business Not Located|    96|
++--------------------+------+
+
+--- Q2 high-risk fail rate 2022-24: csv=0.299s parquet=0.107s speedup=2.8x identical_results=True
++----+-----------+--------+
+|year|inspections|fail_pct|
++----+-----------+--------+
+|2022|      13391|    21.3|
+|2023|      14997|   21.14|
+|2024|      15252|   18.55|
++----+-----------+--------+
+
+--- Q3 top failing facility types: csv=0.234s parquet=0.104s speedup=2.3x identical_results=True
++-------------------------------+-----+
+|                  facility_type|count|
++-------------------------------+-----+
+|                     Restaurant|40511|
+|                  Grocery Store| 8623|
+|                         School| 4325|
+|   Children's Services Facility| 1359|
+|                         Bakery|  972|
+|Daycare Above and Under 2 Years|  779|
+|          Daycare (2 - 6 Years)|  636|
+|                 Long Term Care|  575|
+|                         Liquor|  433|
+|                           NULL|  394|
++-------------------------------+-----+
+
+--- Q4 establishments per year: csv=0.334s parquet=0.201s speedup=1.7x identical_results=True
++----+--------------+
+|year|establishments|
++----+--------------+
+|2010|         11153|
+|2011|         11371|
+|2012|         12826|
+|2013|         14318|
+|2014|         13303|
+|2015|         13537|
+|2016|         13368|
+|2017|         12958|
+|2018|         11015|
+|2019|         12593|
+|2020|         10148|
+|2021|         10365|
++----+--------------+
+only showing top 12 rows
+
+==========================================================================================
+Query plan: Q2 on CSV
+==========================================================================================
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- Sort (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Exchange (5)
+            +- HashAggregate (4)
+               +- Project (3)
+                  +- Filter (2)
+                     +- Scan csv  (1)
+
+
+(1) Scan csv 
+Output [3]: [risk#5, inspection_date#10, results#12]
+Batched: false
+Location: InMemoryFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/raw/food_inspections.csv]
+PushedFilters: [IsNotNull(inspection_date), IsNotNull(risk), EqualTo(risk,Risk 1 (High))]
+ReadSchema: struct<risk:string,inspection_date:date,results:string>
+
+(2) Filter
+Input [3]: [risk#5, inspection_date#10, results#12]
+Condition : ((((isnotnull(inspection_date#10) AND isnotnull(risk#5)) AND (year(inspection_date#10) >= 2022)) AND (year(inspection_date#10) <= 2024)) AND (risk#5 = Risk 1 (High)))
+
+(3) Project
+Output [2]: [results#12, year(inspection_date#10) AS _groupingexpression#1535]
+Input [3]: [risk#5, inspection_date#10, results#12]
+
+(4) HashAggregate
+Input [2]: [results#12, _groupingexpression#1535]
+Keys [1]: [_groupingexpression#1535]
+Functions [2]: [partial_count(1), partial_avg(cast((results#12 = Fail) as int))]
+Aggregate Attributes [3]: [count#1536L, sum#1537, count#1538L]
+Results [4]: [_groupingexpression#1535, count#1539L, sum#1540, count#1541L]
+
+(5) Exchange
+Input [4]: [_groupingexpression#1535, count#1539L, sum#1540, count#1541L]
+Arguments: hashpartitioning(_groupingexpression#1535, 16), ENSURE_REQUIREMENTS, [plan_id=3757]
+
+(6) HashAggregate
+Input [4]: [_groupingexpression#1535, count#1539L, sum#1540, count#1541L]
+Keys [1]: [_groupingexpression#1535]
+Functions [2]: [count(1), avg(cast((results#12 = Fail) as int))]
+Aggregate Attributes [2]: [count(1)#1528L, avg(cast((results#12 = Fail) as int))#1530]
+Results [3]: [_groupingexpression#1535 AS year#1510, count(1)#1528L AS inspections#1529L, round((avg(cast((results#12 = Fail) as int))#1530 * 100.0), 2) AS fail_pct#1531]
+
+(7) Exchange
+Input [3]: [year#1510, inspections#1529L, fail_pct#1531]
+Arguments: rangepartitioning(year#1510 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=3760]
+
+(8) Sort
+Input [3]: [year#1510, inspections#1529L, fail_pct#1531]
+Arguments: [year#1510 ASC NULLS FIRST], true, 0
+
+(9) AdaptiveSparkPlan
+Output [3]: [year#1510, inspections#1529L, fail_pct#1531]
+Arguments: isFinalPlan=false
+
+==========================================================================================
+Query plan: Q2 on Parquet (partitioned)
+==========================================================================================
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- Sort (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Exchange (5)
+            +- HashAggregate (4)
+               +- Project (3)
+                  +- Filter (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [risk#340, results#347, inspection_year#352]
+Batched: true
+Location: InMemoryFileIndex [file:/Users/macstoreeg/Desktop/Y5S1/BigData/Spark assignment/data/parquet/inspections_snappy]
+PartitionFilters: [isnotnull(inspection_year#352), (inspection_year#352 >= 2022), (inspection_year#352 <= 2024)]
+PushedFilters: [IsNotNull(risk), EqualTo(risk,Risk 1 (High))]
+ReadSchema: struct<risk:string,results:string>
+
+(2) Filter
+Input [3]: [risk#340, results#347, inspection_year#352]
+Condition : (isnotnull(risk#340) AND (risk#340 = Risk 1 (High)))
+
+(3) Project
+Output [2]: [results#347, inspection_year#352]
+Input [3]: [risk#340, results#347, inspection_year#352]
+
+(4) HashAggregate
+Input [2]: [results#347, inspection_year#352]
+Keys [1]: [inspection_year#352]
+Functions [2]: [partial_count(1), partial_avg(cast((results#347 = Fail) as int))]
+Aggregate Attributes [3]: [count#1568L, sum#1569, count#1570L]
+Results [4]: [inspection_year#352, count#1571L, sum#1572, count#1573L]
+
+(5) Exchange
+Input [4]: [inspection_year#352, count#1571L, sum#1572, count#1573L]
+Arguments: hashpartitioning(inspection_year#352, 16), ENSURE_REQUIREMENTS, [plan_id=3781]
+
+(6) HashAggregate
+Input [4]: [inspection_year#352, count#1571L, sum#1572, count#1573L]
+Keys [1]: [inspection_year#352]
+Functions [2]: [count(1), avg(cast((results#347 = Fail) as int))]
+Aggregate Attributes [2]: [count(1)#1561L, avg(cast((results#347 = Fail) as int))#1563]
+Results [3]: [inspection_year#352 AS year#1542, count(1)#1561L AS inspections#1562L, round((avg(cast((results#347 = Fail) as int))#1563 * 100.0), 2) AS fail_pct#1564]
+
+(7) Exchange
+Input [3]: [year#1542, inspections#1562L, fail_pct#1564]
+Arguments: rangepartitioning(year#1542 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=3784]
+
+(8) Sort
+Input [3]: [year#1542, inspections#1562L, fail_pct#1564]
+Arguments: [year#1542 ASC NULLS FIRST], true, 0
+
+(9) AdaptiveSparkPlan
+Output [3]: [year#1542, inspections#1562L, fail_pct#1564]
+Arguments: isFinalPlan=false
+
+==========================================================================================
+5. Parquet compression codecs: size, write time, read time (Q2 + Q3)
+==========================================================================================
+snappy   size=  109.54 MB  write=  3.34s  read= 0.212s  compression vs CSV=3.1x
+gzip     size=   63.79 MB  write=  3.13s  read= 0.173s  compression vs CSV=5.4x
+zstd     size=   57.42 MB  write=  1.55s  read=  0.17s  compression vs CSV=6.0x
+none     size=  294.16 MB  write=  1.59s  read= 0.162s  compression vs CSV=1.2x

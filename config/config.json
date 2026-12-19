@@ -1,0 +1,20 @@
+{
+  "raw_csv": "data/raw/food_inspections.csv",
+  "download_date": "2026-12-19",
+  "source_url": "https://data.cityofchicago.org/api/v3/views/4ijn-s7e5/export.csv?accessType=DOWNLOAD",
+  "parquet_dir": "data/parquet",
+  "delta_dir": "data/delta",
+  "outputs_dir": "outputs",
+  "spark": {
+    "master": "local[*]",
+    "driver_memory": "6g",
+    "shuffle_partitions": 16
+  },
+  "timing_runs": 3,
+  "new_violation_code_date": "2018-07-01",
+  "incremental_batches": [
+    {"id": "b1_2010_2015", "start": "2010-01-01", "end": "2015-12-31"},
+    {"id": "b2_2016_2020", "start": "2016-01-01", "end": "2020-12-31"},
+    {"id": "b3_2021_now",  "start": "2021-01-01", "end": "2099-12-31"}
+  ]
+}

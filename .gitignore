@@ -1,0 +1,11 @@
+# dataset and generated data are NOT committed
+data/
+spark-warehouse/
+metastore_db/
+derby.log
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+outputs/_run*.log
+.claude/settings.local.json

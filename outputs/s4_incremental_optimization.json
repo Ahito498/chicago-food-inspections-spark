@@ -1,0 +1,144 @@
+{
+  "incremental": [
+    {
+      "batch": "b1_2010_2015",
+      "range": "2010-01-01..2015-12-31",
+      "source_rows": 119079,
+      "bronze": {
+        "operation": "CREATE (initial load)",
+        "inserted": 119079,
+        "updated": 0
+      },
+      "silver": {
+        "operation": "CREATE (initial load)",
+        "inserted": 119079,
+        "updated": 0
+      },
+      "quarantine": {
+        "operation": "CREATE (initial load)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver_total": 119079,
+      "silver_distinct_ids": 119079,
+      "duplicates": 0
+    },
+    {
+      "batch": "b2_2016_2020",
+      "range": "2016-01-01..2020-12-31",
+      "source_rows": 95771,
+      "bronze": {
+        "operation": "MERGE",
+        "inserted": 95771,
+        "updated": 0
+      },
+      "silver": {
+        "operation": "MERGE",
+        "inserted": 95771,
+        "updated": 0
+      },
+      "quarantine": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver_total": 214850,
+      "silver_distinct_ids": 214850,
+      "duplicates": 0
+    },
+    {
+      "batch": "b3_2021_now",
+      "range": "2021-01-01..2099-12-31",
+      "source_rows": 105250,
+      "bronze": {
+        "operation": "MERGE",
+        "inserted": 105250,
+        "updated": 0
+      },
+      "silver": {
+        "operation": "MERGE",
+        "inserted": 105250,
+        "updated": 0
+      },
+      "quarantine": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver_total": 320100,
+      "silver_distinct_ids": 320100,
+      "duplicates": 0
+    },
+    {
+      "batch": "b2_2016_2020",
+      "range": "2016-01-01..2020-12-31",
+      "source_rows": 95771,
+      "bronze": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver": {
+        "operation": "MERGE",
+        "inserted": 0,
+        "updated": 0
+      },
+      "quarantine": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver_total": 320100,
+      "silver_distinct_ids": 320100,
+      "duplicates": 0
+    },
+    {
+      "batch": "b3_2021_now",
+      "range": "2021-01-01..2099-12-31",
+      "source_rows": 105250,
+      "bronze": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver": {
+        "operation": "MERGE",
+        "inserted": 0,
+        "updated": 0
+      },
+      "quarantine": {
+        "operation": "MERGE (no-op, no new version)",
+        "inserted": 0,
+        "updated": 0
+      },
+      "silver_total": 320100,
+      "silver_distinct_ids": 320100,
+      "duplicates": 0
+    }
+  ],
+  "full_silver_rows": 320100,
+  "pruning": {
+    "flat_s": 0.08,
+    "partitioned_s": 0.074,
+    "flat_scan": {
+      "numFiles": 8,
+      "numOutputRows": 45087,
+      "filesSize_MB": 103.69
+    },
+    "part_scan": {
+      "numFiles": 1,
+      "numOutputRows": 19228,
+      "numPartitions": 1,
+      "filesSize_MB": 6.5
+    }
+  },
+  "caching": {
+    "no_cache_s": 1.171,
+    "fill_s": 0.566,
+    "cached_s": 0.278
+  },
+  "broadcast": {
+    "smj_s": 0.494,
+    "bhj_s": 0.319
+  }
+}

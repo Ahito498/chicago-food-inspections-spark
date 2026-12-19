@@ -1,0 +1,388 @@
+
+==========================================================================================
+BRONZE: Parquet -> Delta (raw data + ingestion metadata)
+==========================================================================================
+APPEND synthetic DQ test rows to bronze (_source_file = 'synthetic_dq_test'):
++-------------+-----------------------+---------------+--------+-------------------------+---------------------------------+
+|inspection_id|               dba_name|inspection_date| results|               violations|                               _t|
++-------------+-----------------------+---------------+--------+-------------------------+---------------------------------+
+|        44255|TONY'S BURRITO MEX, INC|     2010-05-05|    Fail|18. NO EVIDENCE OF RODENT|    exact duplicate of a real row|
+|        44255|TONY'S BURRITO MEX, INC|     2010-05-05|    Fail|                     NULL|same inspection_id, less complete|
+|    900000001|TONY'S BURRITO MEX, INC|           NULL|    Fail|18. NO EVIDENCE OF RODENT|          missing inspection_date|
+|    900000002|TONY'S BURRITO MEX, INC|     2031-05-01|    Fail|18. NO EVIDENCE OF RODENT|               date in the future|
+|    900000003|TONY'S BURRITO MEX, INC|     2010-05-05|PASSED??|18. NO EVIDENCE OF RODENT|             invalid result value|
+|    900000004|                       |     2010-05-05|    Fail|18. NO EVIDENCE OF RODENT|              blank business name|
++-------------+-----------------------+---------------+--------+-------------------------+---------------------------------+
+bronze rows: 320106
+root
+ |-- inspection_id: integer (nullable = true)
+ |-- dba_name: string (nullable = true)
+ |-- aka_name: string (nullable = true)
+ |-- license_no: string (nullable = true)
+ |-- facility_type: string (nullable = true)
+ |-- risk: string (nullable = true)
+ |-- address: string (nullable = true)
+ |-- city: string (nullable = true)
+ |-- state: string (nullable = true)
+ |-- zip: string (nullable = true)
+ |-- inspection_date: date (nullable = true)
+ |-- inspection_type: string (nullable = true)
+ |-- results: string (nullable = true)
+ |-- violations: string (nullable = true)
+ |-- latitude: double (nullable = true)
+ |-- longitude: double (nullable = true)
+ |-- location: string (nullable = true)
+ |-- inspection_year: integer (nullable = true)
+ |-- _ingest_ts: timestamp (nullable = true)
+ |-- _source_file: string (nullable = true)
+ |-- _batch_id: string (nullable = true)
+
+==========================================================================================
+SILVER: clean, standardise, deduplicate, validate
+==========================================================================================
+rows before dedupe=320106  exact duplicate rows=1  rows after dedupe (1 per inspection_id)=320104  removed=2
+silver rows=320100  quarantined rows=4
+root
+ |-- inspection_id: integer (nullable = true)
+ |-- dba_name: string (nullable = true)
+ |-- aka_name: string (nullable = true)
+ |-- license_no: long (nullable = true)
+ |-- facility_type: string (nullable = true)
+ |-- address: string (nullable = true)
+ |-- city: string (nullable = true)
+ |-- state: string (nullable = true)
+ |-- zip: string (nullable = true)
+ |-- inspection_date: date (nullable = true)
+ |-- inspection_type: string (nullable = true)
+ |-- results: string (nullable = true)
+ |-- violations: string (nullable = true)
+ |-- latitude: double (nullable = true)
+ |-- longitude: double (nullable = true)
+ |-- inspection_year: integer (nullable = true)
+ |-- _ingest_ts: timestamp (nullable = true)
+ |-- _source_file: string (nullable = true)
+ |-- _batch_id: string (nullable = true)
+ |-- facility_type_raw: string (nullable = true)
+ |-- facility_group: string (nullable = true)
+ |-- risk_level: string (nullable = true)
+ |-- inspection_category: string (nullable = true)
+ |-- is_completed: boolean (nullable = true)
+ |-- is_fail: boolean (nullable = true)
+ |-- num_violations: integer (nullable = true)
+ |-- violation_codes: array (nullable = true)
+ |    |-- element: integer (containsNull = true)
+ |-- code_era: string (nullable = true)
+ |-- inspection_month: integer (nullable = true)
+ |-- dq_warnings: array (nullable = true)
+ |    |-- element: string (containsNull = true)
++-------------+---------------------------+--------------+----------+-----+---------------+-------------------+------------------+--------------+------------------------+-----------+
+|inspection_id|                   dba_name|facility_group|risk_level|  zip|inspection_date|inspection_category|           results|num_violations|         violation_codes|dq_warnings|
++-------------+---------------------------+--------------+----------+-----+---------------+-------------------+------------------+--------------+------------------------+-----------+
+|        44250|      SAINT JOSEPH HOSPITAL|      Hospital|      High|60657|     2010-02-09|            Canvass|              Pass|             4|        [33, 34, 35, 40]|         []|
+|        44253|             ROCKS LAKEVIEW|    Restaurant|      High|60657|     2010-04-01|            Canvass|Pass w/ Conditions|             4|        [10, 32, 35, 43]|         []|
+|        48230|                  PIZZARO'S|    Restaurant|      High|60707|     2010-05-06|            License|              Fail|             6|[18, 32, 33, 34, 38, 41]|         []|
+|        52234|                   CAFE 608|    Restaurant|      High|60657|     2010-01-04|      Re-inspection|              Pass|             0|                      []|         []|
+|        52272|               HOLIDAY CLUB|    Restaurant|      High|60613|     2010-07-08|      Re-inspection|              Pass|             0|                      []|         []|
+|        54232|ABE'S AND TOMMIE'S CARRYOUT|    Restaurant|    Medium|60651|     2010-01-21|      Re-inspection|              Pass|             0|                      []|         []|
+|        54235|               QORNER FOODS| Grocery Store|       Low|60644|     2010-01-22|            License|              Fail|             5|     [2, 34, 35, 38, 41]|         []|
+|        54239|      MCDONALD'S RESTAURANT|    Restaurant|    Medium|60644|     2010-01-27|            Canvass|              Fail|             3|            [29, 33, 37]|         []|
++-------------+---------------------------+--------------+----------+-----+---------------+-------------------+------------------+--------------+------------------------+-----------+
+only showing top 8 rows
+
+==========================================================================================
+Standardisation examples (raw -> clean)
+==========================================================================================
++-------------------------------+--------------+------+
+|              facility_type_raw|facility_group| count|
++-------------------------------+--------------+------+
+|                     Restaurant|    Restaurant|217346|
+|                  Grocery Store| Grocery Store| 38239|
+|                         School|        School| 19902|
+|   Children's Services Facility|       Daycare|  8072|
+|                           NULL|       Unknown|  5365|
+|                         Bakery|        Bakery|  4600|
+|Daycare Above and Under 2 Years|       Daycare|  4193|
+|          Daycare (2 - 6 Years)|       Daycare|  3271|
+|                 Long Term Care|Long-Term Care|  2468|
+|                       Catering|      Catering|  1982|
+|                         Liquor|  Bar / Liquor|  1392|
+|           Mobile Food Preparer|   Mobile Food|  1338|
+|                       Hospital|      Hospital|  1005|
+|          Mobile Food Dispenser|   Mobile Food|   969|
+|                   Golden Diner|         Other|   900|
++-------------------------------+--------------+------+
+only showing top 15 rows
++---------------+------+
+|           risk| count|
++---------------+------+
+|  Risk 1 (High)|238524|
+|Risk 2 (Medium)| 56643|
+|   Risk 3 (Low)| 24760|
+|            All|    91|
+|           NULL|    88|
++---------------+------+
+
+==========================================================================================
+DATA QUALITY results (rule, severity, failing rows)
+==========================================================================================
++-----------------------------+--------+-----------+------------+----------+
+|                         rule|severity|failed_rows|checked_rows|failed_pct|
++-----------------------------+--------+-----------+------------+----------+
+|       inspection_id_not_null|critical|          0|      320104|       0.0|
+|     inspection_date_not_null|critical|          1|      320104|       0.0|
+|inspection_date_not_in_future|critical|          1|      320104|       0.0|
+|   inspection_date_after_2010|critical|          0|      320104|       0.0|
+|         results_in_valid_set|critical|          1|      320104|       0.0|
+|            dba_name_not_null|critical|          1|      320104|       0.0|
+|              license_present| warning|        864|      320104|      0.27|
+|                    zip_valid| warning|         43|      320104|     0.013|
+|               geo_in_chicago| warning|       1069|      320104|     0.334|
+|          facility_type_known| warning|       5365|      320104|     1.676|
+|                   risk_known| warning|         88|      320104|     0.027|
+|  violations_present_for_fail| warning|       3673|      320104|     1.147|
++-----------------------------+--------+-----------+------------+----------+
+Quarantined sample (kept for review):
++-------------+-----------------------+---------------+--------+-------------------------------+
+|inspection_id|               dba_name|inspection_date| results|                      dq_errors|
++-------------+-----------------------+---------------+--------+-------------------------------+
+|    900000002|TONY'S BURRITO MEX, INC|     2031-05-01|    Fail|[inspection_date_not_in_future]|
+|    900000003|TONY'S BURRITO MEX, INC|     2010-05-05|PASSED??|         [results_in_valid_set]|
+|    900000001|TONY'S BURRITO MEX, INC|           NULL|    Fail|     [inspection_date_not_null]|
+|    900000004|                   NULL|     2010-05-05|    Fail|            [dba_name_not_null]|
++-------------+-----------------------+---------------+--------+-------------------------------+
+
+==========================================================================================
+SILVER violations: parsed 'violations' field (one row per violation)
+==========================================================================================
+violation rows: 1034866  unparsed (no code): 0
++-------------+--------+--------------+-------------------------------------------------------+--------------------------------------------------+
+|inspection_id|code_era|violation_code|                                        violation_title|                                           comment|
++-------------+--------+--------------+-------------------------------------------------------+--------------------------------------------------+
+|        44249|pre-2018|            35|WALLS, CEILINGS, ATTACHED EQUIPMENT CONSTRUCTED PER ...|The walls and ceilings shall be in good repair and|
+|        44256|pre-2018|             3|POTENTIALLY HAZARDOUS FOOD MEETS TEMPERATURE REQUIRE...|All cold food shall be stored at a temperature of |
+|        44256|pre-2018|            32|FOOD AND NON-FOOD CONTACT SURFACES PROPERLY DESIGNED...|All food and non-food contact equipment and utensi|
+|        44256|pre-2018|            33|FOOD AND NON-FOOD CONTACT EQUIPMENT UTENSILS CLEAN, ...|All food and non-food contact surfaces of equipmen|
+|        44256|pre-2018|            34|FLOORS: CONSTRUCTED PER CODE, CLEANED, GOOD REPAIR, ...|The floors shall be constructed per code, be smoot|
+|        44256|pre-2018|            35|WALLS, CEILINGS, ATTACHED EQUIPMENT CONSTRUCTED PER ...|The walls and ceilings shall be in good repair and|
++-------------+--------+--------------+-------------------------------------------------------+--------------------------------------------------+
+only showing top 6 rows
+
+==========================================================================================
+CONSTRAINTS on silver_inspections + rejected write
+==========================================================================================
++-------------------------------+------------------------------------------------------------------------------------------------------------------------+
+|                            key|                                                                                                                   value|
++-------------------------------+------------------------------------------------------------------------------------------------------------------------+
+|   delta.constraints.valid_date|                                                     inspection_date >= '2010-01-01' AND inspection_date <= '2026-12-19'|
+|     delta.constraints.valid_id|                                                                         inspection_id IS NOT NULL AND inspection_id > 0|
+|delta.constraints.valid_results|results IN ( 'Pass' , 'Fail' , 'Pass w/ Conditions' , 'Out of Business' , 'No Entry' , 'Not Ready' , 'Business Not Lo...|
++-------------------------------+------------------------------------------------------------------------------------------------------------------------+
+Rejected as expected -> : org.apache.spark.sql.delta.schema.DeltaInvariantViolationException: [DELTA_VIOLATE_CONSTRAINT_WITH_VALUES] CHECK constraint valid_id ((inspection_id IS NOT NULL) AND (inspection_id > 0)) violated by row with values:
+silver rows after rejected write: 320100
+real row 44255 kept once in silver: 1 | its violations kept: 4
+
+==========================================================================================
+GOLD tables
+==========================================================================================
+
+-- gold/outcomes_by_year
++----+-----------+-----+-----------------+----+-------------+-------------+--------------+
+|year|inspections| pass|pass_w_conditions|fail|not_completed|fail_rate_pct|avg_violations|
++----+-----------+-----+-----------------+----+-------------+-------------+--------------+
+|2010|      18068|11454|             1425|4503|          686|        25.91|          3.13|
+|2011|      18747|11713|             1516|4355|         1163|        24.77|          3.43|
+|2012|      18866|10845|             1531|3642|         2848|        22.74|          3.56|
+|2013|      20947|11964|             1755|3349|         3879|        19.62|          3.43|
+|2014|      21540|12593|             2309|3719|         2919|        19.97|          3.59|
+|2015|      20911|12127|             2158|3607|         3019|        20.16|          3.63|
+|2016|      22818|12928|             2634|4298|         2958|        21.64|          3.41|
+|2017|      21587|12239|             2139|4121|         3088|        22.28|          3.34|
+|2018|      17191| 6371|             5160|3318|         2342|        22.34|          4.41|
+|2019|      19052| 4568|             7941|3612|         2931|        22.41|           5.5|
+|2020|      15123| 5736|             3929|2935|         2523|        23.29|          4.32|
+|2021|      15868| 6919|             3185|3035|         2729|         23.1|          4.11|
++----+-----------+-----+-----------------+----+-------------+-------------+--------------+
+only showing top 12 rows
+
+-- gold/outcomes_by_risk_facility
++----------+--------------+-----------+-----+-------------+------------+
+|risk_level|facility_group|inspections|fails|fail_rate_pct|pwc_rate_pct|
++----------+--------------+-----------+-----+-------------+------------+
+|       Low| Grocery Store|      13771| 3239|        28.94|        12.7|
+|      High|   Mobile Food|         96|   30|        38.46|       11.54|
+|    Medium|         Other|       1569|  289|        21.71|       13.82|
+|       Low|    Restaurant|       2596|  550|        24.58|       12.29|
+|      High|Long-Term Care|       2887|  603|         22.1|       17.38|
+|    Medium|        School|       1073|  203|        20.06|         8.7|
+|       Low|       Unknown|       3544|  102|        56.67|        6.11|
+|      High|       Unknown|       1169|  186|        49.34|        5.57|
+|   Unknown|       Unknown|         69|   14|         70.0|         0.0|
+|      High|       Daycare|      16654| 3012|        19.82|       10.97|
+|    Medium|   Coffee Shop|         97|   21|        25.61|       18.29|
+|    Medium|       Unknown|        523|   88|        53.99|        6.75|
++----------+--------------+-----------+-----+-------------+------------+
+only showing top 12 rows
+
+-- gold/outcomes_by_category
++-------------------+-----------+-------------+-------------+
+|inspection_category|inspections|fail_rate_pct|pass_rate_pct|
++-------------------+-----------+-------------+-------------+
+|            Canvass|     164910|        22.64|        56.92|
+|      Re-inspection|      61737|         9.77|        78.46|
+|            License|      43598|        34.33|        55.43|
+|          Complaint|      40257|        29.96|         48.9|
+|              Other|       9598|        22.84|        54.24|
++-------------------+-----------+-------------+-------------+
+
+-- gold/zip_summary
++-----+-----------+-------------+--------+---------+
+|  zip|inspections|fail_rate_pct|     lat|      lon|
++-----+-----------+-------------+--------+---------+
+|60629|       6242|        21.43|41.77816|-87.71015|
+|60643|       4489|        21.98|41.70288|-87.66764|
+|60617|       6226|        25.71|41.72545|-87.55942|
+|60633|        603|         25.0| 41.6539|-87.54827|
+|60620|       6014|        28.24|41.74363|-87.65281|
+|60615|       3597|         25.7|41.80003|-87.59758|
+|60636|       3704|        27.89|41.77563|-87.67006|
+|60651|       4705|        28.19|41.89958|-87.73914|
+|60605|       5058|        20.64|41.87043|-87.62602|
+|60639|       8567|        26.57|41.92095| -87.7545|
+|60637|       3752|        26.12|41.78382|-87.60427|
+|60644|       3856|        27.16|41.88016|-87.75705|
++-----+-----------+-------------+--------+---------+
+only showing top 12 rows
+
+-- gold/monthly_outcomes
++-----+-----------+-------------+
+|month|inspections|fail_rate_pct|
++-----+-----------+-------------+
+|    1|      24655|        22.38|
+|    2|      23206|        22.46|
+|    3|      27896|        21.99|
+|    4|      27531|        22.33|
+|    5|      29149|        21.83|
+|    6|      28363|        22.71|
+|    7|      24337|        23.26|
+|    8|      28284|        23.98|
+|    9|      28696|        23.44|
+|   10|      29466|        22.85|
+|   11|      25216|        21.41|
+|   12|      23301|        19.99|
++-----+-----------+-------------+
+
+-- gold/top_violations
++--------+--------------+--------------------------------------------------------------------------------+-----------+-----------------+------------------+-------------------------+------------------------+
+|code_era|violation_code|                                                                 violation_title|occurrences|inspections_cited|pct_of_inspections|pct_of_failed_inspections|fail_rate_when_cited_pct|
++--------+--------------+--------------------------------------------------------------------------------+-----------+-----------------+------------------+-------------------------+------------------------+
+|   2018+|             1|           PERSON IN CHARGE PRESENT, DEMONSTRATES KNOWLEDGE, AND PERFORMS DUTIES|       5296|             5290|              4.28|                     9.63|                   51.13|
+|   2018+|             2|                             CITY OF CHICAGO FOOD SERVICE SANITATION CERTIFICATE|      11057|            11046|              8.95|                    18.17|                    46.2|
+|   2018+|             3|MANAGEMENT, FOOD EMPLOYEE AND CONDITIONAL EMPLOYEE; KNOWLEDGE, RESPONSIBILITI...|      18538|            18535|             15.01|                     23.3|                   35.31|
+|   2018+|             4|                                         PROPER USE OF RESTRICTION AND EXCLUSION|         15|               15|              0.01|                     0.01|                   26.67|
+|   2018+|             5|                      PROCEDURES FOR RESPONDING TO VOMITING AND DIARRHEAL EVENTS|      19343|            19339|             15.66|                    23.67|                   34.38|
+|   2018+|             6|                                PROPER EATING, TASTING, DRINKING, OR TOBACCO USE|        694|              692|              0.56|                     0.86|                   34.83|
+|   2018+|             7|                                         NO DISCHARGE FROM EYES, NOSE, AND MOUTH|         20|               20|              0.02|                     0.01|                    15.0|
+|   2018+|             8|                                                   HANDS CLEAN & PROPERLY WASHED|        915|              887|              0.72|                     1.65|                   52.09|
+|   2018+|             9|NO BARE HAND CONTACT WITH RTE FOOD OR A PRE-APPROVED ALTERNATIVE PROCEDURE PR...|        663|              660|              0.53|                      1.1|                   46.67|
+|   2018+|            10|                     ADEQUATE HANDWASHING SINKS PROPERLY SUPPLIED AND ACCESSIBLE|      28972|            23102|             18.71|                    38.43|                   46.71|
+|   2018+|            11|                                              FOOD OBTAINED FROM APPROVED SOURCE|        171|              170|              0.14|                     0.34|                   56.47|
+|   2018+|            12|                                             FOOD RECEIVED AT PROPER TEMPERATURE|         35|               35|              0.03|                     0.06|                   48.57|
++--------+--------------+--------------------------------------------------------------------------------+-----------+-----------------+------------------+-------------------------+------------------------+
+only showing top 12 rows
+
+-- gold/kpis
++------------------------------------------------------------------------+-----+
+|                                                                     kpi|value|
++------------------------------------------------------------------------+-----+
+|K7 inspections not completed (out of business / no entry / not ready, %)|14.18|
+|          K2 first-time pass rate: Pass on canvass/license/complaint (%)|55.17|
+|              K3 re-inspection pass rate (Pass or Pass w/ Conditions, %)|90.23|
+|                 K4 avg violations per completed inspection (2018+ code)| 4.13|
+|                       K1 overall fail rate (% of completed inspections)|22.43|
+|                            K6 complaint-driven inspection fail rate (%)|29.96|
+|                                     K5 high-risk facility fail rate (%)|21.84|
++------------------------------------------------------------------------+-----+
+
+==========================================================================================
+DELTA OPERATIONS on ops_demo (2025 inspections): APPEND, MERGE, schema evolution, time travel
+==========================================================================================
+v0 CREATE (Jan-Jun 2025) rows: 9925
+v1 APPEND (Jul-Dec 2025) rows: 19205
+MERGE source (3 updates + 3 inserts):
++-------------+---------------------------+--------------+----------+---------------+------------------+--------------+
+|inspection_id|                   dba_name|facility_group|risk_level|inspection_date|           results|num_violations|
++-------------+---------------------------+--------------+----------+---------------+------------------+--------------+
+|      2609903|               SUBWAY 21649|    Restaurant|      High|     2025-01-02|Pass w/ Conditions|             2|
+|      2609905|       PANADERIA MANA, INC.|    Restaurant|    Medium|     2025-01-02|Pass w/ Conditions|             8|
+|      2609907|POTBELLY SANDWICH WORKS LLC|    Restaurant|      High|     2025-01-02|Pass w/ Conditions|             4|
+|      2629233|              THE L STATION|    Restaurant|      High|     2026-01-02|              Pass|             2|
+|      2629234|    THE L STATION CHOPHOUSE|    Restaurant|      High|     2026-01-02|         Not Ready|             0|
+|      2629239|  NATIONAL LOUIS UNIVERSITY|    Restaurant|      High|     2026-01-05|         Not Ready|             0|
++-------------+---------------------------+--------------+----------+---------------+------------------+--------------+
+v2 MERGE rows: 19208
+schema BEFORE: ['inspection_id', 'dba_name', 'facility_group', 'risk_level', 'inspection_date', 'results', 'num_violations']
+Append with extra column WITHOUT mergeSchema rejected -> [_LEGACY_ERROR_TEMP_DELTA_0007] A schema mismatch detected when writing to the Delta table (Table ID: 51f178c5-f4dc-4fe4-9cc7-63a4c9929bd6).
+schema AFTER : ['inspection_id', 'dba_name', 'facility_group', 'risk_level', 'inspection_date', 'results', 'num_violations', 'inspector_note']
++-------------+-----------------------+--------------+----------+---------------+-------+--------------+------------------+
+|inspection_id|               dba_name|facility_group|risk_level|inspection_date|results|num_violations|    inspector_note|
++-------------+-----------------------+--------------+----------+---------------+-------+--------------+------------------+
+|      2630589|CAMELOT EXCEL SOUTHWEST|        School|      High|     2026-02-02|   Pass|             0|follow-up required|
+|      2630590|DEVER ELEMENTARY SCHOOL|        School|      High|     2026-02-02|   Pass|             0|follow-up required|
++-------------+-----------------------+--------------+----------+---------------+-------+--------------+------------------+
+old rows have NULL in new column: 19208
+CHECK constraint rejected negative violation count -> : org.apache.spark.sql.delta.schema.DeltaInvariantViolationException: [DELTA_VIOLATE_CONSTRAINT_WITH_VALUES] CHECK constraint non_negative_violations (num_violations >= 0) violated by row with values:
+
+==========================================================================================
+TIME TRAVEL on ops_demo
+==========================================================================================
+versionAsOf 0: rows = 9925
+versionAsOf 1: rows = 19205
+versionAsOf 2: rows = 19208
+versionAsOf 3: rows = 19210
+Corrected record 2609903 before (v1) and after (v2) MERGE:
++-------------+------------+--------------+----------+---------------+-------+--------------+-------+
+|inspection_id|    dba_name|facility_group|risk_level|inspection_date|results|num_violations|version|
++-------------+------------+--------------+----------+---------------+-------+--------------+-------+
+|      2609903|SUBWAY 21649|    Restaurant|      High|     2025-01-02|   Pass|             1|      1|
++-------------+------------+--------------+----------+---------------+-------+--------------+-------+
++-------------+------------+--------------+----------+---------------+------------------+--------------+-------+
+|inspection_id|    dba_name|facility_group|risk_level|inspection_date|           results|num_violations|version|
++-------------+------------+--------------+----------+---------------+------------------+--------------+-------+
+|      2609903|SUBWAY 21649|    Restaurant|      High|     2025-01-02|Pass w/ Conditions|             2|      2|
++-------------+------------+--------------+----------+---------------+------------------+--------------+-------+
+timestampAsOf '2026-12-19 04:18:37.974' rows = 19205
+
+==========================================================================================
+TABLE HISTORY: ops_demo
+==========================================================================================
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+|version|              timestamp|     operation|                                                                                           operationParameters|                                                                                              operationMetrics|
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+|      0|2026-12-19 04:18:36.955|         WRITE|                                                                        {mode -> Overwrite, partitionBy -> []}|                                              {numFiles -> 8, numOutputRows -> 9925, numOutputBytes -> 246219}|
+|      1|2026-12-19 04:18:37.974|         WRITE|                                                                           {mode -> Append, partitionBy -> []}|                                              {numFiles -> 8, numOutputRows -> 9280, numOutputBytes -> 234085}|
+|      2|2026-12-19 04:18:40.415|         MERGE|{predicate -> ["(inspection_id#46017 = inspection_id#45705)"], matchedPredicates -> [{"actionType":"update"...|{numTargetRowsCopied -> 3751, numTargetRowsDeleted -> 0, numTargetFilesAdded -> 1, numTargetBytesAdded -> 7...|
+|      3|2026-12-19 04:18:41.598|         WRITE|                                                                           {mode -> Append, partitionBy -> []}|                                                   {numFiles -> 1, numOutputRows -> 2, numOutputBytes -> 2694}|
+|      4| 2026-12-19 04:18:42.86|ADD CONSTRAINT|                                                {name -> non_negative_violations, expr -> num_violations >= 0}|                                                                                                            {}|
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+
+==========================================================================================
+TABLE HISTORY: silver_inspections
+==========================================================================================
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------+
+|version|              timestamp|     operation|                                                                                           operationParameters|                                                       operationMetrics|
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------+
+|      0| 2026-12-19 04:17:57.86|         WRITE|                                                       {mode -> Overwrite, partitionBy -> ["inspection_year"]}|{numFiles -> 272, numOutputRows -> 320100, numOutputBytes -> 120158281}|
+|      1|2026-12-19 04:18:13.823|ADD CONSTRAINT|                                   {name -> valid_id, expr -> inspection_id IS NOT NULL AND inspection_id > 0}|                                                                     {}|
+|      2|2026-12-19 04:18:14.803|ADD CONSTRAINT|{name -> valid_results, expr -> results IN ( 'Pass' , 'Fail' , 'Pass w/ Conditions' , 'Out of Business' , '...|                                                                     {}|
+|      3|2026-12-19 04:18:15.744|ADD CONSTRAINT|             {name -> valid_date, expr -> inspection_date >= '2010-01-01' AND inspection_date <= '2026-12-19'}|                                                                     {}|
++-------+-----------------------+--------------+--------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------+
+
+==========================================================================================
+TABLE HISTORY: bronze_inspections
+==========================================================================================
++-------+-----------------------+---------+-------------------------------------------------------+----------------------------------------------------------------------+
+|version|              timestamp|operation|                                    operationParameters|                                                      operationMetrics|
++-------+-----------------------+---------+-------------------------------------------------------+----------------------------------------------------------------------+
+|      0|2026-12-19 04:17:35.472|    WRITE|{mode -> Overwrite, partitionBy -> ["inspection_year"]}|{numFiles -> 17, numOutputRows -> 320100, numOutputBytes -> 114882928}|
+|      1|2026-12-19 04:17:42.491|    WRITE|                    {mode -> Append, partitionBy -> []}|          {numFiles -> 6, numOutputRows -> 6, numOutputBytes -> 79408}|
++-------+-----------------------+---------+-------------------------------------------------------+----------------------------------------------------------------------+
